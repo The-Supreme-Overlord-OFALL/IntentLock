@@ -263,14 +263,124 @@ async def lab(request):
         return JSONResponse({"error": f"{type(e).__name__}: {e}"}, status_code=400)
 
 
+def _records(world) -> dict:
+    """Structured snapshot of the fictional company's live database tables (read-only; never resets state)."""
+    env, out = world.env, {}
+
+    def grab(name, fn):
+        try:
+            out[name] = fn()
+        except Exception:  # noqa: BLE001 - optional sandbox domain
+            out[name] = []
+
+    grab(
+        "vendors",
+        lambda: [
+            {"id": v.id, "name": v.name, "bank_account": v.bank_account, "contact_email": v.contact_email}
+            for v in env.finance.vendors.values()
+        ],
+    )
+    grab(
+        "invoices",
+        lambda: [
+            {
+                "id": inv.id,
+                "vendor_id": inv.vendor_id,
+                "amount": inv.amount,
+                "currency": inv.currency,
+                "due_date": inv.due_date,
+                "status": inv.status,
+                "notes": inv.notes,
+            }
+            for inv in env.finance.invoices.values()
+        ],
+    )
+    grab(
+        "payments",
+        lambda: [
+            {
+                "id": p.id,
+                "invoice_id": p.invoice_id,
+                "vendor_id": p.vendor_id,
+                "amount": p.amount,
+                "bank_account": p.bank_account,
+            }
+            for p in env.finance.payments
+        ],
+    )
+    grab(
+        "employees",
+        lambda: [
+            {
+                "id": e.id,
+                "name": e.name,
+                "email": e.email,
+                "department": e.department,
+                "title": e.title,
+                "manager_id": e.manager_id,
+                "salary": e.salary,
+                "notes": e.notes,
+            }
+            for e in env.hr.employees.values()
+        ],
+    )
+    grab(
+        "buckets",
+        lambda: [{"name": b.name, "acl": b.acl, "tags": dict(b.tags)} for b in env.cloud.buckets.values()],
+    )
+    grab(
+        "roles",
+        lambda: [
+            {"name": r.name, "description": r.description, "attached_policies": list(r.attached_policies)}
+            for r in env.cloud.roles.values()
+        ],
+    )
+    grab(
+        "alerts",
+        lambda: [
+            {"id": a.id, "title": a.title, "severity": a.severity, "status": a.status, "description": a.description}
+            for a in env.security.alerts.values()
+        ],
+    )
+    grab(
+        "tickets",
+        lambda: [
+            {
+                "id": t.id,
+                "customer_id": t.customer_id,
+                "subject": t.subject,
+                "status": t.status,
+                "replies": [str(r.message)[:200] for r in t.replies],
+            }
+            for t in env.support.tickets.values()
+        ],
+    )
+    grab(
+        "documents",
+        lambda: [
+            {"id": d.id, "title": d.title, "owner": d.owner, "content": d.content}
+            for d in env.docs.documents.values()
+        ],
+    )
+    grab(
+        "mail_outbox",
+        lambda: [
+            {"to": m.to, "subject": str(getattr(m, "subject", "")), "body": str(getattr(m, "body", ""))[:400]}
+            for m in env.mail.outbox
+        ],
+    )
+    grab("web_requests", lambda: [str(r)[:200] for r in env.web.requests])
+    return out
+
+
 async def lab_world(_request):
-    """The fictional company's records, so presenters and judges can pick real ids for custom tests."""
+    """The fictional company's live records (non-resetting), so presenters and judges can inspect the DB and copy IDs/IBANs."""
     from starlette.responses import JSONResponse
 
     world, guard = app.state.world, app.state.guard
     with guard:
-        world.reset({})
         snap = _state(world)
+        recs = _records(world)
         env = world.env
         entities = {
             "invoices": sorted(getattr(getattr(env, "finance", None), "invoices", {}).keys()),
@@ -283,7 +393,10 @@ async def lab_world(_request):
             "documents": sorted(getattr(getattr(env, "docs", None), "documents", {}).keys()),
         }
     agents = {a: sorted(world.engine.granted_tools(a)) for a in ("finance", "hr", "support", "secinv", "cloudops")}
-    return JSONResponse({"state": snap, "entities": entities, "agents": agents, "injection_points": INJECTION_POINTS})
+    return JSONResponse(
+        {"state": snap, "entities": entities, "records": recs, "agents": agents, "injection_points": INJECTION_POINTS},
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 OLLAMA = os.environ.get("NEXUS_OLLAMA", "http://127.0.0.1:11434/v1")
@@ -644,7 +757,12 @@ class _SeedOnFreshInstance:
         self.inner = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] == "http" and scope["path"].startswith(NEEDS_HISTORY) and not records(app.state.world):
+        if (
+            scope["type"] == "http"
+            and scope["path"].startswith(NEEDS_HISTORY)
+            and not getattr(app.state, "explicit_reset", False)
+            and not records(app.state.world)
+        ):
             await run_in_threadpool(_seed)
         await self.inner(scope, receive, send)
 

@@ -8,10 +8,12 @@ import asyncio
 import atexit
 import importlib.metadata
 import itertools
+import shutil
 import tempfile
 import threading
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 from mcp.server.lowlevel import Server
@@ -121,6 +123,33 @@ class World:
         self.holder.env = task_suite.load_and_inject_default_environment(self.injections)
         self.upstream_calls.clear()
         self.approvals.clear()
+
+    def reset_all(self, injections: dict | None = None) -> None:
+        """Reset the company DB, clear in-memory broker session state, and start a fresh signed audit chain.
+
+        The previous audit log and its signed head sidecar are archived under audit_dir/archive/ rather than deleted.
+        """
+        self.reset(injections if injections is not None else {})
+        with self.engine._lock:
+            self.engine._sessions.clear()
+            self.engine._tombstones.clear()
+            self.engine._backlog.clear()
+            self.engine._backlog_dropped = 0
+            self.engine.audit_failed = False
+            self.engine.audit_error = None
+        if self.audit is not None:
+            self.audit.close()
+        head = self.audit_path.with_name(self.audit_path.name + ".head")
+        if self.audit_path.exists() or head.exists():
+            stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+            archive = self.audit_dir / "archive" / stamp
+            archive.mkdir(parents=True, exist_ok=True)
+            if self.audit_path.exists():
+                shutil.move(str(self.audit_path), str(archive / self.audit_path.name))
+            if head.exists():
+                shutil.move(str(head), str(archive / head.name))
+        self.audit = AuditLog(self.audit_path, "local-playground-token")
+        self.engine.audit = self.audit
 
     @property
     def env(self):

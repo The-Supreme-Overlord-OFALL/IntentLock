@@ -20,6 +20,69 @@ from sentinel_sandbox.catalog import load
 
 PAGE = Path(__file__).with_name("page.html")
 
+_SOC_RESET_STYLE = """
+header .hdr-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:auto}
+header .hdr-actions .note{margin-left:0}
+button.act.reset-soc{background:var(--BLOCKt);color:var(--BLOCK);border:1px solid color-mix(in srgb,var(--BLOCK) 35%,transparent);padding:7px 14px;font-size:13px;transition:background-color .15s,color .15s}
+button.act.reset-soc:hover:not(:disabled){background:var(--BLOCK);color:#fffcf4}
+button.act.reset-soc:disabled{opacity:.6;cursor:default}
+"""
+
+_SOC_RESET_CTRL = (
+    '<div class="hdr-actions">'
+    '<span class="note" id="socresetmsg" role="status" aria-live="polite"></span>'
+    '<button class="act reset-soc" id="socreset" type="button">Reset demo &amp; SOC</button>'
+    "</div>"
+)
+
+_SOC_RESET_SCRIPT = """<script>
+(() => {
+  const btn = document.getElementById("socreset");
+  const msg = document.getElementById("socresetmsg");
+  if (!btn || !location.protocol.startsWith("http")) { if (btn) btn.hidden = true; return; }
+  btn.onclick = async () => {
+    btn.disabled = true;
+    msg.textContent = "Resetting…";
+    try {
+      const r = await fetch("/soc/reset", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: "{}"
+      });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      only = "";
+      open = null;
+      const dr = await fetch("/soc/data", { credentials: "same-origin", cache: "no-store" });
+      if (dr.ok) {
+        const text = await dr.text();
+        last = text;
+        render(JSON.parse(text));
+      }
+      const v = document.getElementById("verified");
+      if (v) v.textContent = "";
+      const ans = document.getElementById("ans");
+      if (ans) ans.innerHTML = "";
+      const cd = document.getElementById("cdrawer");
+      if (cd) cd.innerHTML = "";
+      msg.textContent = "Reset — fresh DB & audit chain (seq 0)";
+    } catch (e) {
+      msg.textContent = "Reset failed: " + e.message;
+    } finally {
+      btn.disabled = false;
+    }
+  };
+})();
+</script>"""
+
+
+def _soc_page_html(summary: dict) -> str:
+    html = dashboard.render_page(summary)
+    html = html.replace("</style>", _SOC_RESET_STYLE + "</style>", 1)
+    html = html.replace("</header>", _SOC_RESET_CTRL + "</header>", 1)
+    html = html.replace("</body>", _SOC_RESET_SCRIPT + "</body>", 1)
+    return html
+
 
 def records(world: World) -> list[dict]:
     return [r for r in dashboard.tail_records(world.audit_path) if r.get("event") == "tool_call"]
@@ -153,10 +216,30 @@ def build_app() -> Starlette:
             "record": records(world)[-1],
         }
 
-    def reset(_data):
-        world.reset({})
+    def reset(data):
+        if data.get("clear_audit"):
+            world.reset_all()
+            app.state.explicit_reset = True
+        else:
+            world.reset({})
         free_run["id"] = world.new_run()
-        return {"ok": True}
+        return {"ok": True, "audit_cleared": bool(data.get("clear_audit"))}
+
+    def soc_reset(_data):
+        world.reset_all()
+        free_run["id"] = world.new_run()
+        app.state.explicit_reset = True
+        return {"ok": True, "records": len(dashboard.tail_records(world.audit_path)), "head_seq": 0}
+
+    async def soc_verify(_request):
+        from starlette.concurrency import run_in_threadpool
+
+        def check():
+            with guard:
+                result = verify_log(world.audit_path)
+                return {"ok": result.ok, "message": result.message, "records": result.records}
+
+        return JSONResponse(await run_in_threadpool(check), headers={"Cache-Control": "no-store"})
 
     def change_policy(data):
         return lab.apply(world, str(data["id"]))
@@ -179,16 +262,24 @@ def build_app() -> Starlette:
         return tamper_demo(world)
 
     def soc(_request):
-        return HTMLResponse(dashboard.render_page(dashboard.summarize(dashboard.tail_records(world.audit_path))))
+        return HTMLResponse(
+            _soc_page_html(dashboard.summarize(dashboard.tail_records(world.audit_path))),
+            headers={"Cache-Control": "no-store"},
+        )
 
     def soc_data(_request):
-        return JSONResponse(dashboard.summarize(dashboard.tail_records(world.audit_path)))
+        return JSONResponse(
+            dashboard.summarize(dashboard.tail_records(world.audit_path)),
+            headers={"Cache-Control": "no-store"},
+        )
 
     app = Starlette(
         routes=[
             Route("/", page),
             Route("/soc", soc),
             Route("/soc/data", soc_data),
+            Route("/soc/verify", soc_verify, methods=["POST"]),
+            Route("/soc/reset", handler(soc_reset), methods=["POST"]),
             Route("/api/catalogue", catalogue),
             Route("/api/chain", chain),
             Route("/api/policy", handler(change_policy), methods=["POST"]),
@@ -202,4 +293,5 @@ def build_app() -> Starlette:
     app.state.world = world
     app.state.guard = guard
     app.state.lab = lab
+    app.state.explicit_reset = False
     return app

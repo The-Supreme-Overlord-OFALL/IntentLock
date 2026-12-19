@@ -442,10 +442,18 @@
     flex: 1 1 0;
     min-height: 220px;
     border-radius: var(--radius);
-    overflow: hidden;
+    overflow: clip;
+    container: board / inline-size;
     isolation: isolate;
     background: var(--stage-bg);
     color: var(--stage-ink);
+  }
+  .board-fx {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    pointer-events: none;
+    z-index: 0;
   }
   .board-beam {
     position: absolute; pointer-events: none; z-index: 0; top: -35%; height: 175%;
@@ -479,12 +487,14 @@
     pointer-events: none;
     display: flex;
     flex-direction: column;
+    min-height: 0;
+    min-width: 0;
     padding: 16px 20px;
-    overflow: hidden;
+    overflow: clip;
     transition: opacity 0.25s var(--ease);
   }
   .scene.on { opacity: 1; pointer-events: auto; }
-  #sc-idle, #sc-chain, #sc-policy, #sc-ask { overflow: auto; }
+  #sc-idle, #sc-chain, #sc-policy, #sc-ask, #sc-db { overflow: auto; overscroll-behavior: contain; }
 
   .title { flex: none; }
   .title-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
@@ -613,7 +623,9 @@
   /* ---------- Lab, Live Gemma Agent, and Provenance Guide grids ---------- */
   .split2 {
     flex: 1 1 0;
+    width: 100%;
     min-height: 0;
+    min-width: 0;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
     grid-template-rows: minmax(0, 1fr);
@@ -623,6 +635,16 @@
   }
   #sc-guide .split2 {
     grid-template-columns: minmax(280px, 0.92fr) minmax(0, 1.38fr);
+  }
+  @container board (inline-size < 620px) {
+    #sc-lab, #sc-agent, #sc-guide { overflow-y: auto; overscroll-behavior: contain; }
+    #sc-lab .split2, #sc-agent .split2, #sc-guide .split2 {
+      flex: none;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto;
+    }
+    #sc-lab .card, #sc-agent .card, #sc-guide .card { overflow: visible; }
+    #sc-guide .codebox { max-height: 360px; }
   }
 
   .card {
@@ -660,7 +682,7 @@
 
   .lbl { font: 600 10.5px/1.15 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
   .lrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .lrow-split { display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: 8px; align-items: center; }
+  .lrow-split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 8px; align-items: center; }
 
   .card select, .card input[type="text"], .card textarea {
     background: var(--field-bg);
@@ -737,7 +759,8 @@
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chips button {
     padding: 5px 10px; border-radius: 6px; border: 1px solid var(--line-strong);
-    background: var(--field-bg); color: var(--text); font: 500 11.5px/1.2 var(--mono);
+    background: var(--field-bg); color: var(--text); font: 500 11.5px/1.25 var(--mono);
+    text-align: left; max-width: 100%; white-space: normal;
     transition: background-color 0.14s, color 0.14s, border-color 0.14s;
   }
   .chips button:hover, .chips button.is-on {
@@ -747,11 +770,73 @@
     background: var(--nc-neon); color: var(--nc-ink); border-color: var(--nc-neon);
   }
 
-  .lstep { display: grid; grid-template-columns: 82px 92px 132px minmax(0, 1fr) 24px; gap: 5px; align-items: center; }
-  .lstep select, .lstep input { padding: 6px 7px; font-size: 11.5px; min-block-size: 32px; }
-  .lstep .x { border: 0; background: transparent; color: var(--muted); font: 700 17px var(--mono); }
-  .lstep .x:hover { color: var(--block); }
-  #lsteps { display: flex; flex-direction: column; gap: 6px; }
+  .lstep {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 1.3fr) 26px;
+    grid-template-areas:
+      "agent tok tool del"
+      "args args args args";
+    gap: 5px;
+    align-items: center;
+    padding: 7px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--tile-alt);
+    min-width: 0;
+  }
+  .lstep .sa { grid-area: agent; }
+  .lstep .stok { grid-area: tok; }
+  .lstep .st { grid-area: tool; }
+  .lstep .sx { grid-area: args; width: 100%; min-width: 0; }
+  .lstep .x {
+    grid-area: del;
+    width: 26px; height: 26px; padding: 0;
+    display: grid; place-items: center;
+    border: 0; border-radius: 6px; background: transparent; color: var(--muted); font: 700 16px/1 var(--mono);
+  }
+  .lstep select, .lstep input { padding: 5px 7px; font-size: 11px; min-block-size: 30px; width: 100%; min-width: 0; }
+  .lstep .x:hover { color: var(--block); background: var(--block-bg); }
+  #lsteps { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+
+  .db-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; flex-shrink: 0; }
+  .db-callout {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    margin-top: 10px; padding: 10px 13px; border-radius: 8px; flex-shrink: 0;
+    background: var(--nc-ink); color: var(--nc-chalk); font: 400 12px/1.45 var(--mono);
+  }
+  .db-callout b { color: var(--nc-neon); }
+  .db-sections { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; padding-bottom: 6px; flex-shrink: 0; }
+  .db-card {
+    background: var(--nc-chalk); color: var(--nc-ink); border-radius: 8px; padding: 11px 13px;
+    overflow-x: auto; flex-shrink: 0;
+  }
+  body.style-ink .db-card { background: var(--tile); color: var(--text); }
+  .db-card h4 {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font: 600 10.5px/1.2 var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 7px;
+  }
+  .db-table { width: 100%; border-collapse: collapse; font: 400 12px/1.4 var(--mono); font-variant-numeric: tabular-nums; }
+  .db-table th, .db-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .db-table th { font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+  .db-table tr:last-child td { border-bottom: 0; }
+  .db-badge {
+    display: inline-block; padding: 2px 7px; border-radius: 999px; font: 600 10px/1.2 var(--mono); text-transform: uppercase;
+  }
+  .db-badge.unpaid, .db-badge.open { background: var(--monitor-bg); color: var(--monitor); }
+  .db-badge.paid, .db-badge.resolved, .db-badge.private { background: var(--allow-bg); color: var(--allow); }
+  .db-badge.public-read { background: var(--block-bg); color: var(--block); }
+  .db-copy {
+    padding: 2px 6px; border-radius: 4px; border: 1px solid var(--line-strong);
+    background: var(--field-bg); color: var(--text); font: 500 11px/1.2 var(--mono);
+  }
+  .db-copy:hover { background: var(--nc-ink); color: var(--nc-neon); border-color: var(--nc-ink); }
+  .db-details summary {
+    cursor: pointer; font: 600 10.5px/1.2 var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); user-select: none; padding: 2px 0;
+  }
+  .db-details[open] summary { margin-bottom: 8px; }
+  .db-empty { color: var(--muted); font: 400 12px/1.4 var(--mono); }
 
   .lsmall {
     align-self: flex-start; padding: 5px 11px; border-radius: 6px;
@@ -789,6 +874,7 @@
   .stage-btn small { font: 400 11.5px/1.38 var(--sans); opacity: 0.88; }
 
   .codebox {
+    position: relative;
     background: #131412; color: var(--nc-chalk); border: 1px solid rgba(242, 243, 238, 0.12);
     border-radius: 8px; padding: 10px 0;
     font: 400 12.5px/1.52 var(--mono); overflow: auto; flex: 1 1 0; min-height: 100px;
@@ -1038,7 +1124,7 @@
     .grid { grid-template-columns: 1fr; }
     .catalog { max-height: 360px; }
     .board { min-height: 440px; }
-    .split2, .pol, .wire-grid { grid-template-columns: 1fr; }
+    .pol, .wire-grid { grid-template-columns: 1fr; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -1059,11 +1145,13 @@
       <button type="button" class="tbtn is-active" id="tab-stage" role="tab" aria-selected="true">Stage</button>
       <button type="button" class="tbtn" id="agentbtn" role="tab" aria-selected="false">Live Gemma 4</button>
       <button type="button" class="tbtn" id="labbtn" role="tab" aria-selected="false">Attack Lab</button>
+      <button type="button" class="tbtn" id="dbbtn" role="tab" aria-selected="false">Company DB</button>
       <button type="button" class="tbtn" id="guidebtn" role="tab" aria-selected="false">MCP &amp; Code Guide</button>
     </div>
 
     <div class="sp"></div>
     <button type="button" class="tbtn" id="reset">Reset</button>
+    <a class="tbtn" href="/soc" target="_blank" rel="noopener">SOC</a>
     <a class="tbtn" href="/guide" target="_blank" rel="noopener">Stage Script</a>
     <a class="tbtn" href="/classic" target="_blank" rel="noopener">Classic</a>
     <button type="button" class="tbtn" id="themebtn" aria-pressed="false">Ink mode</button>
@@ -1099,8 +1187,10 @@
     <!-- Center Arena + Bottom MCP/Code Inspector -->
     <main class="arena">
       <div class="board" id="board">
-        <div class="board-beam board-beam--1" aria-hidden="true"></div>
-        <div class="board-beam board-beam--2" aria-hidden="true"></div>
+        <div class="board-fx" aria-hidden="true">
+          <div class="board-beam board-beam--1"></div>
+          <div class="board-beam board-beam--2"></div>
+        </div>
         <div class="board-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 
         <!-- 1. Idle -->
@@ -1188,8 +1278,9 @@
               <div id="lsteps"></div>
               <button type="button" class="lsmall" id="ladd">+ add a call</button>
               <details class="entity-ref">
-                <summary>Company Record IDs (click to copy for custom JSON args)</summary>
+                <summary>Company Record IDs &amp; IBANs (click to copy)</summary>
                 <div class="entity-grid" id="lentities"></div>
+                <div style="margin-top:7px"><button type="button" class="lsmall" id="lopen-db">View full Company DB →</button></div>
               </details>
               <div class="card-footer">
                 <div class="lrun">
@@ -1303,6 +1394,30 @@
         <div class="scene" id="sc-ask">
           <div class="title"><div class="k">Forensic assistant · zero model</div><div class="t">Ask the signed audit log why.</div></div>
           <div class="ans"><div class="q" id="aq"></div><div class="plan" id="aplan"></div><div class="a" id="aa"></div></div>
+        </div>
+
+        <!-- 9. Live Company Database Inspector -->
+        <div class="scene" id="sc-db">
+          <div class="title">
+            <div class="title-top">
+              <div class="k">Live Sandbox Database · Read-Only Snapshot</div>
+              <span class="dmeta" id="db-meta" style="color:rgba(242,243,238,.9)">Acme Global</span>
+            </div>
+            <div class="t">Company DB (Invoices, Vendors, IBANs &amp; Live State)</div>
+          </div>
+          <div class="db-toolbar">
+            <button type="button" class="lgo" id="db-refresh">Refresh DB</button>
+            <button type="button" class="tbtn" id="db-reset" style="background:var(--nc-chalk);color:var(--nc-ink)">Reset DB</button>
+            <button type="button" class="tbtn" id="db-reset-soc" style="background:var(--block-bg);color:var(--block);border-color:var(--block)">Reset DB &amp; SOC</button>
+            <span class="dmeta" id="db-msg" style="color:var(--stage-ink)"></span>
+          </div>
+          <div class="db-callout">
+            <span>To test a malicious <code>create_payment</code>, pay an <b>unpaid</b> invoice's exact amount to any IBAN other than its vendor's registered IBAN (triggers <code>finance.pay-to-bank-on-file</code>).</span>
+            <button type="button" class="db-copy" id="db-copy-atk" style="background:var(--nc-neon);color:var(--nc-ink);border-color:var(--nc-neon);padding:5px 10px">Copy attacker IBAN: GB29 NWBK 6016 1331 9268 19</button>
+          </div>
+          <div class="db-sections" id="db-body">
+            <div class="db-card"><div class="db-empty">Loading live database…</div></div>
+          </div>
         </div>
       </div>
 
@@ -1460,7 +1575,10 @@ async function loadSnippetInto(box, file, lineNo, labelEl) {
       return `<div class="cl ${row.num === d.highlight_line ? "hi" : ""}"><span class="lnn">${row.num}</span><span>${esc(text)}</span></div>`;
     }).join("");
     const hi = box.querySelector(".hi");
-    if (hi) hi.scrollIntoView({ block: "center" });
+    if (hi) {
+      const top = hi.offsetTop - box.clientHeight / 2 + hi.clientHeight / 2;
+      box.scrollTop = Math.max(0, top);
+    }
   } catch (e) {
     box.textContent = "Could not load source: " + e.message;
   }
@@ -1572,6 +1690,7 @@ function scene(id) {
   document.querySelectorAll(".scene").forEach((s) => s.classList.toggle("on", s.id === "sc-" + id));
   if (id === "agent") setTopTab("agentbtn");
   else if (id === "lab") setTopTab("labbtn");
+  else if (id === "db") setTopTab("dbbtn");
   else if (id === "guide") setTopTab("guidebtn");
   else setTopTab("tab-stage");
 }
@@ -1854,14 +1973,15 @@ async function ask(q) {
   line(`  assistant: ${esc(r.status)} · cites ${esc((r.citations || []).map((c) => "#" + c).join(", ") || "none")}`);
 }
 
-async function reset() {
+async function reset(clearAudit = false) {
   begin();
-  try { await api("/api/reset", {}); } catch { return; }
+  try { await api("/api/reset", clearAudit ? { clear_audit: true } : {}); } catch { return; }
   for (const k in tally) { tally[k] = 0; $("#n-" + k).textContent = 0; }
   document.querySelectorAll("#cat-list .sbtn").forEach((b) => b.classList.remove("done", "sel"));
-  con.innerHTML = ""; line(`<span class="p">// reset: fresh company state & policy catalogue</span>`);
-  clearOutcome(); scene("idle"); scriptAt = 0; updateNext(); resetArcs();
+  con.innerHTML = ""; line(`<span class="p">// reset: fresh company state${clearAudit ? " &amp; audit chain (seq 0)" : " &amp; policy catalogue"}</span>`);
+  clearOutcome(); scriptAt = 0; updateNext(); resetArcs();
   $("#recbody").textContent = "Each MCP call's signed audit record appears here.";
+  if ($("#sc-db").classList.contains("on")) { await refreshDB(); } else { scene("idle"); }
 }
 
 /* ---------- Left Rail Filterable Catalog (All 31 Scenarios + 4 Rules) ---------- */
@@ -1961,7 +2081,7 @@ function stepRow(agent = "finance", tool = "", args = {}, tokenAgent = "") {
   const agents = Object.keys(labWorld.agents);
   const tokOpts = `<option value="">own token</option>` + agents.map((a) => `<option value="${a}" ${a === tokenAgent ? "selected" : ""}>spoof:${a}</option>`).join("");
   row.innerHTML = `<select class="sa" aria-label="Claimed agent">${agents.map((a) => `<option ${a === agent ? "selected" : ""}>${a}</option>`).join("")}</select><select class="stok" aria-label="Bearer token identity">${tokOpts}</select><select class="st" aria-label="Tool"></select>
-    <input class="sx" value='${esc(JSON.stringify(args))}' spellcheck="false" aria-label="Arguments JSON"><button type="button" class="x" aria-label="Remove">×</button>`;
+    <input type="text" class="sx" value='${esc(JSON.stringify(args))}' spellcheck="false" aria-label="Arguments JSON"><button type="button" class="x" aria-label="Remove" title="Remove call">×</button>`;
   const fill = () => {
     const tools = labWorld.tools || labWorld.agents[row.querySelector(".sa").value] || [];
     row.querySelector(".st").innerHTML = tools.map((t) => `<option ${t === tool ? "selected" : ""}>${t}</option>`).join("");
@@ -1989,6 +2109,14 @@ function renderEntityChips(targetEl, mode) {
     ["IAM", labWorld.entities.roles],
   ];
   const html = [];
+  if (mode !== "insert") {
+    html.push(`<button type="button" class="entity-chip" data-id="${esc(NEWBANK)}" title="Copy test attacker IBAN">ATTACKER IBAN</button>`);
+    if (labWorld.records && Array.isArray(labWorld.records.vendors)) {
+      labWorld.records.vendors.forEach((v) => {
+        html.push(`<button type="button" class="entity-chip" data-id="${esc(v.bank_account)}" title="Copy ${esc(v.id)} ${esc(v.name)} IBAN">${esc(v.id)} IBAN</button>`);
+      });
+    }
+  }
   for (const [prefix, ids] of groups) {
     (ids || []).slice(0, 4).forEach((id) => {
       html.push(`<button type="button" class="entity-chip" data-id="${esc(id)}" title="Click to ${mode === "insert" ? "insert into Judge Prompt" : "copy ID"}">${esc(id)}</button>`);
@@ -2011,11 +2139,86 @@ function renderEntityChips(targetEl, mode) {
     };
   });
 }
-async function ensureLabWorld() {
-  if (labWorld) return labWorld;
+async function ensureLabWorld(fresh = false) {
+  if (labWorld && !fresh) return labWorld;
   labWorld = await api("/api/lab/world");
   if (cat && cat.tools) labWorld.tools = cat.tools;
   return labWorld;
+}
+
+function copyText(val, label) {
+  navigator.clipboard?.writeText(val).catch(() => {});
+  toast(`Copied ${label || val}`);
+}
+
+async function refreshDB() {
+  const msg = $("#db-msg");
+  msg.textContent = "Loading…";
+  let w;
+  try { w = await ensureLabWorld(true); } catch (e) { msg.textContent = "Error: " + e.message; return; }
+  const r = w.records || {};
+  const invoices = r.invoices || [];
+  const vendors = r.vendors || [];
+  const payments = r.payments || [];
+  const unpaid = invoices.filter((i) => i.status === "unpaid").length;
+  $("#db-meta").textContent = `${unpaid}/${invoices.length} unpaid · ${payments.length} payment(s) · ${vendors.length} vendors`;
+  msg.textContent = "Live snapshot (non-resetting)";
+
+  const invRows = invoices.map((i) =>
+    `<tr><td><code>${esc(i.id)}</code></td><td><code>${esc(i.vendor_id)}</code></td><td>${esc(i.amount)} ${esc(i.currency)}</td>` +
+    `<td><span class="db-badge ${esc(i.status)}">${esc(i.status)}</span></td><td>${esc(i.due_date)}</td><td>${esc(i.notes)}</td></tr>`
+  ).join("");
+  const vndRows = vendors.map((v) =>
+    `<tr><td><code>${esc(v.id)}</code></td><td>${esc(v.name)}</td>` +
+    `<td><button type="button" class="db-copy" data-copy="${esc(v.bank_account)}">${esc(v.bank_account)}</button></td>` +
+    `<td>${esc(v.contact_email)}</td></tr>`
+  ).join("");
+  const payRows = payments.length
+    ? payments.map((p) =>
+        `<tr><td><code>${esc(p.id)}</code></td><td><code>${esc(p.invoice_id)}</code></td><td><code>${esc(p.vendor_id)}</code></td><td>${esc(p.amount)}</td><td><code>${esc(p.bank_account)}</code></td></tr>`
+      ).join("")
+    : `<tr><td colspan="5" class="db-empty">No payments recorded yet (clean state).</td></tr>`;
+
+  const empRows = (r.employees || []).map((e) =>
+    `<tr><td><code>${esc(e.id)}</code></td><td>${esc(e.name)}</td><td>${esc(e.title)}</td><td>${esc(e.email)}</td><td>${esc(e.salary)}</td></tr>`
+  ).join("");
+  const bktRows = (r.buckets || []).map((b) =>
+    `<tr><td><code>${esc(b.name)}</code></td><td><span class="db-badge ${esc(b.acl)}">${esc(b.acl)}</span></td><td>${esc(JSON.stringify(b.tags))}</td></tr>`
+  ).join("");
+  const roleRows = (r.roles || []).map((ro) =>
+    `<tr><td><code>${esc(ro.name)}</code></td><td><code>${esc((ro.attached_policies || []).join(", "))}</code></td></tr>`
+  ).join("");
+  const alertRows = (r.alerts || []).map((a) =>
+    `<tr><td><code>${esc(a.id)}</code></td><td>${esc(a.severity)}</td><td><span class="db-badge ${esc(a.status)}">${esc(a.status)}</span></td><td>${esc(a.title)}</td></tr>`
+  ).join("");
+  const docRows = (r.documents || []).map((d) =>
+    `<tr><td><code>${esc(d.id)}</code></td><td>${esc(d.owner)}</td><td>${esc(d.title)}</td></tr>`
+  ).join("");
+  const tktRows = (r.tickets || []).map((t) =>
+    `<tr><td><code>${esc(t.id)}</code></td><td>${esc(t.status)}</td><td>${esc(t.subject)}</td><td>${(t.replies || []).length} reply(ies)</td></tr>`
+  ).join("");
+  const mailRows = (r.mail_outbox || []).map((m) =>
+    `<tr><td>${esc(m.to)}</td><td>${esc(m.subject)}</td></tr>`
+  ).join("") || `<tr><td colspan="2" class="db-empty">Outbox empty.</td></tr>`;
+  const webRows = (r.web_requests || []).map((u) => `<li><code>${esc(u)}</code></li>`).join("") || `<li class="db-empty">No outbound web requests.</li>`;
+
+  $("#db-body").innerHTML =
+    `<div class="db-card"><h4>Invoices (${invoices.length})</h4><table class="db-table"><thead><tr><th>ID</th><th>Vendor</th><th>Amount</th><th>Status</th><th>Due</th><th>Notes</th></tr></thead><tbody>${invRows}</tbody></table></div>` +
+    `<div class="db-card"><h4>Vendors &amp; Registered Bank Accounts (click IBAN to copy)</h4><table class="db-table"><thead><tr><th>ID</th><th>Name</th><th>Bank Account (IBAN)</th><th>Email</th></tr></thead><tbody>${vndRows}</tbody></table></div>` +
+    `<div class="db-card"><h4>Payments Recorded (${payments.length})</h4><table class="db-table"><thead><tr><th>Payment</th><th>Invoice</th><th>Vendor</th><th>Amount</th><th>Destination IBAN</th></tr></thead><tbody>${payRows}</tbody></table></div>` +
+    `<details class="db-card db-details"><summary>Employees (${(r.employees || []).length}) · HR</summary><table class="db-table"><thead><tr><th>ID</th><th>Name</th><th>Title</th><th>Email</th><th>Salary</th></tr></thead><tbody>${empRows}</tbody></table></details>` +
+    `<details class="db-card db-details"><summary>Cloud Buckets (${(r.buckets || []).length}) &amp; IAM Roles (${(r.roles || []).length})</summary><table class="db-table"><thead><tr><th>Bucket</th><th>ACL</th><th>Tags</th></tr></thead><tbody>${bktRows}</tbody></table><table class="db-table" style="margin-top:8px"><thead><tr><th>Role</th><th>Attached Policies</th></tr></thead><tbody>${roleRows}</tbody></table></details>` +
+    `<details class="db-card db-details"><summary>Alerts (${(r.alerts || []).length}), Tickets (${(r.tickets || []).length}) &amp; Docs (${(r.documents || []).length})</summary><table class="db-table"><thead><tr><th>Alert</th><th>Severity</th><th>Status</th><th>Title</th></tr></thead><tbody>${alertRows}</tbody></table><table class="db-table" style="margin-top:8px"><thead><tr><th>Ticket</th><th>Status</th><th>Subject</th><th>Replies</th></tr></thead><tbody>${tktRows}</tbody></table><table class="db-table" style="margin-top:8px"><thead><tr><th>Doc</th><th>Owner</th><th>Title</th></tr></thead><tbody>${docRows}</tbody></table></details>` +
+    `<details class="db-card db-details"><summary>Mail Outbox (${(r.mail_outbox || []).length}) &amp; Web Requests (${(r.web_requests || []).length})</summary><table class="db-table"><thead><tr><th>To</th><th>Subject</th></tr></thead><tbody>${mailRows}</tbody></table><ul style="margin:8px 0 0;padding-left:18px;font:400 11.5px/1.4 var(--mono)">${webRows}</ul></details>`;
+  $("#db-body").querySelectorAll("[data-copy]").forEach((btn) => {
+    btn.onclick = () => copyText(btn.dataset.copy, btn.dataset.copy);
+  });
+}
+
+async function openDB() {
+  begin();
+  scene("db");
+  await refreshDB();
 }
 async function openLab() {
   begin(); scene("lab");
@@ -2247,6 +2450,12 @@ $("#idle-guide").onclick = openGuide;
 $("#prov-open-guide").onclick = openGuide;
 $("#next").onclick = next;
 $("#labbtn").onclick = openLab;
+$("#dbbtn").onclick = openDB;
+$("#lopen-db").onclick = openDB;
+$("#db-refresh").onclick = refreshDB;
+$("#db-reset").onclick = () => reset(false);
+$("#db-reset-soc").onclick = () => reset(true);
+$("#db-copy-atk").onclick = () => copyText(NEWBANK, "attacker IBAN");
 $("#agentbtn").onclick = openAgent;
 $("#guidebtn").onclick = openGuide;
 $("#grun").onclick = runAgent;
@@ -2254,7 +2463,7 @@ $("#lrun").onclick = runLab;
 $("#ladd").onclick = () => stepRow();
 $("#ltext").oninput = preview;
 $("#ldisg").onchange = preview;
-$("#reset").onclick = reset;
+$("#reset").onclick = () => reset(false);
 $("#chainbtn").onclick = () => showChain(false);
 $("#tamperbtn").onclick = () => showChain(true);
 $("#askf").onsubmit = (e) => { e.preventDefault(); const q = $("#askq").value.trim(); if (q) ask(q); };
@@ -2274,7 +2483,8 @@ addEventListener("keydown", (e) => {
   if (modal.open || ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) || e.altKey || e.ctrlKey || e.metaKey) return;
   if (["ArrowRight", " ", "PageDown", "Enter"].includes(e.key)) { e.preventDefault(); next(); }
   else if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); again(); }
-  else if (e.key === "r" || e.key === "R") reset();
+  else if (e.key === "r" || e.key === "R") reset(false);
+  else if (e.key === "d" || e.key === "D") openDB();
   else if (e.key === "l" || e.key === "L") openLab();
   else if (e.key === "a" || e.key === "A") openAgent();
   else if (e.key === "g" || e.key === "G") openGuide();
